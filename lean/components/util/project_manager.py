@@ -137,7 +137,9 @@ class ProjectManager:
                 if (obj.name in reserved_names + output_reserved_names or
                         obj.name.startswith(".") or
                         # ignore python virtual environments
-                        (obj / "pyvenv.cfg").is_file()):
+                        (obj / "pyvenv.cfg").is_file() or
+                        (obj / "conda-meta").is_dir()
+                    ):
                     continue
 
                 source_files.extend(self.get_source_files(obj))
@@ -364,7 +366,6 @@ class ProjectManager:
         """
         from shutil import which
         from subprocess import run, STDOUT, PIPE
-        from lean.models.errors import MoreInfoError
 
         if no_local:
             return

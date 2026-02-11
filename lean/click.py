@@ -59,6 +59,21 @@ def get_whoami_message() -> str:
 
     return f"logged in as {member.name} ({member.email})"
 
+def get_disk_space_info(path: Path) -> str:
+    try:
+        from shutil import disk_usage
+        usage = disk_usage(str(path))
+        total, used, free = usage.total, usage.used, usage.free
+
+        return (
+            f"Space in temporary location - "
+            f"Total: {total / (1024 ** 3):.2f} GB, "
+            f"Used: {used / (1024 ** 3):.2f} GB, "
+            f"Free: {free / (1024 ** 3):.2f} GB"
+        )
+    except Exception as e:
+        return f"Error getting disk space: {str(e)}"
+
 class VerboseOption(ClickOption):
     def __init__(self, *args, **kwargs):
         super().__init__(["--verbose"],
@@ -130,12 +145,21 @@ class VerboseOption(ClickOption):
             docker_version = run("docker --version", shell=True, capture_output=True).stdout.decode("utf").replace("Docker version ", "")
         except:
             docker_version = "Not installed"
+        
+        try:
+            temp_dir = container.temp_manager.create_temporary_directory().parent
+            space_info = get_disk_space_info(temp_dir)
+        except:
+            temp_dir = ""
+            space_info = ""
 
         logger.debug(f"Context information:\n" +
                      hostname +
                      username +
                      f"  Python version: {python_version}\n"
                      f"  OS: {platform()}\n"
+                     f"  Temporary directory: {temp_dir}\n"
+                     f"  {space_info}\n"
                      f"  Lean CLI version: {lean_cli_version}\n"
                      f"  .NET version: {dotnet_version}\n"
                      f"  VS Code version: {vscode_version}\n"
@@ -380,3 +404,24 @@ def ensure_options(options: List[str]) -> None:
 You are missing the following option{"s" if len(missing_options) > 1 else ""}:
 {''.join(help_formatter.buffer)}
     """.strip())
+
+def backtest_parameter_option(func: FC) -> FC:
+    """Decorator that adds the --parameter option to Click commands.
+
+    This decorator can be used with both cloud and local backtest commands
+    to add support for passing parameters via command line.
+
+    Example usage:
+        @parameter_option
+        def backtest(...):
+            ...
+    """
+    func = option(
+        "--parameter",
+        type=(str, str),
+        multiple=True,
+        help="Key-value pairs to pass as backtest parameters. "
+             "Values can be string, int, or float.\n"
+             "Example: --parameter symbol AAPL --parameter period 10 --parameter threshold 0.05"
+    )(func)
+    return func

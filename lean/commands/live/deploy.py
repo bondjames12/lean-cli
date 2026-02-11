@@ -12,7 +12,7 @@
 # limitations under the License.
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 from click import option, argument, Choice
 from lean.click import LeanCommand, PathParameter
 from lean.components.util.name_rename import rename_internal_config_to_user_friendly_format
@@ -38,38 +38,6 @@ _environment_skeleton = {
     "history-provider": ["SubscriptionDataReaderHistoryProvider"],
     "transaction-handler": "QuantConnect.Lean.Engine.TransactionHandlers.BrokerageTransactionHandler"
 }
-
-
-def _start_iqconnect_if_necessary(lean_config: Dict[str, Any], environment_name: str) -> None:
-    """Starts IQConnect if the given environment uses IQFeed as data queue handler.
-
-    :param lean_config: the LEAN configuration that should be used
-    :param environment_name: the name of the environment
-    """
-    from subprocess import Popen
-
-    environment = lean_config["environments"][environment_name]
-    if environment["data-queue-handler"] != "QuantConnect.ToolBox.IQFeed.IQFeedDataQueueHandler":
-        return
-
-    args = [lean_config["iqfeed-iqconnect"],
-            "-product", lean_config["iqfeed-productName"],
-            "-version", lean_config["iqfeed-version"]]
-
-    username = lean_config.get("iqfeed-username", "")
-    if username != "":
-        args.extend(["-login", username])
-
-    password = lean_config.get("iqfeed-password", "")
-    if password != "":
-        args.extend(["-password", password])
-
-    Popen(args)
-
-    container.logger.info("Waiting 10 seconds for IQFeed to start")
-    from time import sleep
-    sleep(10)
-
 
 def _get_history_provider_name(data_provider_live_names: [str]) -> [str]:
     """ Get name for history providers based on the live data providers
@@ -146,6 +114,10 @@ def _get_history_provider_name(data_provider_live_names: [str]) -> [str]:
               is_flag=True,
               default=False,
               help="Use the local LEAN engine image instead of pulling the latest version")
+@option("--no-browser",
+        is_flag=True,
+        default=False,
+        help="Display OAuth URL without opening the browser")
 def deploy(project: Path,
            environment: Optional[str],
            output: Optional[Path],
@@ -164,6 +136,7 @@ def deploy(project: Path,
            extra_config: Optional[Tuple[str, str]],
            extra_docker_config: Optional[str],
            no_update: bool,
+           no_browser: bool,
            **kwargs) -> None:
     """Start live trading a project locally using Docker.
 
@@ -238,22 +211,22 @@ def deploy(project: Path,
     if brokerage:
         # user provided brokerage, check all arguments were provided
         brokerage_instance = non_interactive_config_build_for_name(lean_config, brokerage, cli_brokerages, kwargs,
-                                                                   logger, environment_name)
+                                                                   logger, environment_name, no_browser=no_browser)
     else:
         # let the user choose the brokerage
         brokerage_instance = interactive_config_build(lean_config, cli_brokerages, logger, kwargs, show_secrets,
                                                       "Select a brokerage", multiple=False,
-                                                      environment_name=environment_name)
+                                                      environment_name=environment_name, no_browser=no_browser)
 
     if data_provider_live and len(data_provider_live) > 0:
         for data_feed_name in data_provider_live:
             data_feed = non_interactive_config_build_for_name(lean_config, data_feed_name, cli_data_queue_handlers,
-                                                              kwargs, logger, environment_name)
+                                                              kwargs, logger, environment_name, no_browser=no_browser)
             data_provider_live_instances.append(data_feed)
     else:
         data_provider_live_instances = interactive_config_build(lean_config, cli_data_queue_handlers, logger, kwargs,
                                                                 show_secrets, "Select a live data feed", multiple=True,
-                                                                environment_name=environment_name)
+                                                                environment_name=environment_name, no_browser=no_browser)
 
     # based on the live data providers we set up the history providers
     data_provider_live = [provider.get_name() for provider in data_provider_live_instances]
@@ -261,7 +234,7 @@ def deploy(project: Path,
         data_provider_historical = "Local"
     data_downloader_instances = non_interactive_config_build_for_name(lean_config, data_provider_historical,
                                                                       cli_data_downloaders, kwargs, logger,
-                                                                      environment_name)
+                                                                      environment_name, no_browser=no_browser)
     if history_providers is None or len(history_providers) == 0:
         history_providers = _get_history_provider_name(data_provider_live)
     for history_provider in history_providers:
@@ -284,8 +257,6 @@ def deploy(project: Path,
     if not lean_config["environments"][environment_name]["live-mode"]:
         raise MoreInfoError(f"The '{environment_name}' is not a live trading environment (live-mode is set to false)",
                             "https://www.lean.io/docs/v2/lean-cli/live-trading/brokerages/quantconnect-paper-trading")
-
-    _start_iqconnect_if_necessary(lean_config, environment_name)
 
     if python_venv is not None and python_venv != "":
         lean_config["python-venv"] = f'{"/" if python_venv[0] != "/" else ""}{python_venv}'

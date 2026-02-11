@@ -165,7 +165,7 @@ Options:
   -d, --detach                    Run the backtest in a detached Docker container and return immediately
   --debug [pycharm|ptvsd|debugpy|vsdbg|rider|local-platform]
                                   Enable a certain debugging method (see --help for more information)
-  --data-provider-historical [Interactive Brokers|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Kraken|CharlesSchwab|IQFeed|Polygon|FactSet|AlphaVantage|CoinApi|ThetaData|QuantConnect|Local|Terminal Link|Bybit|TradeStation|Alpaca]
+  --data-provider-historical [Interactive Brokers|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Kraken|CharlesSchwab|IQFeed|Polygon|FactSet|AlphaVantage|CoinApi|ThetaData|QuantConnect|Local|Terminal Link|Bybit|TradeStation|Alpaca|Tastytrade|Eze|dYdX|DataBento]
                                   Update the Lean configuration file to retrieve data from the given historical provider
   --ib-user-name TEXT             Your Interactive Brokers username
   --ib-account TEXT               Your Interactive Brokers account id
@@ -201,6 +201,8 @@ Options:
   --iqfeed-version TEXT           The product version of your IQFeed developer account
   --iqfeed-host TEXT              The IQFeed host address (Optional).
   --polygon-api-key TEXT          Your Polygon.io API Key
+  --polygon-license-type [Individual|Business]
+                                  Select your Polygon.io subscription plan (Optional).
   --factset-auth-config-file FILE
                                   The path to the FactSet authentication configuration file
   --alpha-vantage-api-key TEXT    Your Alpha Vantage Api Key
@@ -233,6 +235,17 @@ Options:
                                   The TradeStation account Id
   --alpaca-environment [live|paper]
                                   Whether Live or Paper environment should be used
+  --tastytrade-account-number TEXT
+                                  The Tastytrade account number
+  --eze-domain TEXT               Examples (broker provided): LIGHTSPEED, LIGHTSPEEDDELAY
+  --eze-locale TEXT               Examples (broker provided): GLOBAL, AMERICAS, LIVE, DELAYED
+  --eze-user-name TEXT            Your Eze Brokers username
+  --eze-password TEXT             Your Eze Brokers password
+  --dydx-private-key-hex TEXT     Your dYdX API private key in hex format
+  --dydx-address TEXT             Your dYdX wallet address
+  --dydx-subaccount-number INTEGER
+                                  Your dYdX subaccount number
+  --databento-api-key TEXT        Your Databento.com API Key
   --download-data                 Update the Lean configuration file to download data from the QuantConnect API, alias
                                   for --data-provider-historical QuantConnect
   --data-purchase-limit INTEGER   The maximum amount of QCC to spend on downloading data during the backtest when using
@@ -245,6 +258,8 @@ Options:
   --extra-docker-config TEXT      Extra docker configuration as a JSON string. For more information https://docker-
                                   py.readthedocs.io/en/stable/containers.html
   --no-update                     Use the local LEAN engine image instead of pulling the latest version
+  --parameter <TEXT TEXT>...      Key-value pairs to pass as backtest parameters. Values can be string, int, or float.
+                                  Example: --parameter symbol AAPL --parameter period 10 --parameter threshold 0.05
   --lean-config FILE              The Lean configuration file that should be used (defaults to the nearest lean.json)
   --verbose                       Enable debug logging
   --help                          Show this message and exit.
@@ -300,11 +315,13 @@ Usage: lean cloud backtest [OPTIONS] PROJECT
   use the --push option to push local modifications to the cloud before running the backtest.
 
 Options:
-  --name TEXT  The name of the backtest (a random one is generated if not specified)
-  --push       Push local modifications to the cloud before running the backtest
-  --open       Automatically open the results in the browser when the backtest is finished
-  --verbose    Enable debug logging
-  --help       Show this message and exit.
+  --name TEXT                 The name of the backtest (a random one is generated if not specified)
+  --push                      Push local modifications to the cloud before running the backtest
+  --open                      Automatically open the results in the browser when the backtest is finished
+  --parameter <TEXT TEXT>...  Key-value pairs to pass as backtest parameters. Values can be string, int, or float.
+                              Example: --parameter symbol AAPL --parameter period 10 --parameter threshold 0.05
+  --verbose                   Enable debug logging
+  --help                      Show this message and exit.
 ```
 
 _See code: [lean/commands/cloud/backtest.py](lean/commands/cloud/backtest.py)_
@@ -363,9 +380,9 @@ Usage: lean cloud live deploy [OPTIONS] PROJECT
   --notify-insights.
 
 Options:
-  --brokerage [Paper Trading|Interactive Brokers|Tradier|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Zerodha|Samco|Terminal Link|Trading Technologies|Kraken|CharlesSchwab|Bybit|TradeStation|Alpaca]
+  --brokerage [Paper Trading|Interactive Brokers|Tradier|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Zerodha|Samco|Terminal Link|Trading Technologies|Kraken|CharlesSchwab|Bybit|TradeStation|Alpaca|Tastytrade|Eze|dYdX]
                                   The brokerage to use
-  --data-provider-live [QuantConnect|Interactive Brokers|Tradier|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Zerodha|Samco|Terminal Link|Trading Technologies|Kraken|CharlesSchwab|Polygon|CoinApi|Bybit|TradeStation|Alpaca]
+  --data-provider-live [QuantConnect|Interactive Brokers|Tradier|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Zerodha|Samco|Terminal Link|Trading Technologies|Kraken|CharlesSchwab|Polygon|CoinApi|Bybit|TradeStation|Alpaca|Tastytrade|Eze|dYdX]
                                   The live data provider to use
   --ib-user-name TEXT             Your Interactive Brokers username
   --ib-account TEXT               Your Interactive Brokers account id
@@ -374,6 +391,9 @@ Options:
                                   Weekly restart UTC time (hh:mm:ss). Each week on Sunday your algorithm is restarted at
                                   this time, and will require 2FA verification. This is required by Interactive Brokers.
                                   Use this option explicitly to override the default value. (Optional).
+  --ib-financial-advisors-group-filter TEXT
+                                  Use this field to filter data by a specific financial advisor group within your
+                                  Interactive Brokers account. Leave blank to include all groups. (Optional).
   --tradier-account-id TEXT       Your Tradier account id
   --tradier-access-token TEXT     Your Tradier access token
   --tradier-environment [live|paper]
@@ -447,13 +467,30 @@ Options:
   --bybit-api-secret TEXT         Your Bybit API secret
   --bybit-vip-level [VIP0|VIP1|VIP2|VIP3|VIP4|VIP5|SupremeVIP|Pro1|Pro2|Pro3|Pro4|Pro5]
                                   Your Bybit VIP Level
+  --bybit-use-testnet [live|paper]
+                                  Whether the testnet should be used
   --trade-station-environment [live|paper]
                                   Whether Live or Paper environment should be used
   --trade-station-account-id TEXT
                                   The TradeStation account Id
   --alpaca-environment [live|paper]
                                   Whether Live or Paper environment should be used
+  --tastytrade-account-number TEXT
+                                  The Tastytrade account number
+  --eze-domain TEXT               Examples (broker provided): LIGHTSPEED, LIGHTSPEEDDELAY
+  --eze-locale TEXT               Examples (broker provided): GLOBAL, AMERICAS, LIVE, DELAYED
+  --eze-user-name TEXT            Your Eze Brokers username
+  --eze-password TEXT             Your Eze Brokers password
+  --eze-trading-account TEXT      Format: BANK;BRANCH;CUSTOMER;DEPOSIT
+  --dydx-private-key-hex TEXT     Your dYdX API private key in hex format
+  --dydx-address TEXT             Your dYdX wallet address
+  --dydx-subaccount-number INTEGER
+                                  Your dYdX subaccount number
+  --dydx-environment [live|paper]
+                                  Whether the developer sandbox should be used
   --polygon-api-key TEXT          Your Polygon.io API Key
+  --polygon-license-type [Individual|Business]
+                                  Select your Polygon.io subscription plan (Optional).
   --coinapi-api-key TEXT          Your coinapi.io Api Key
   --coinapi-product [Free|Startup|Streamer|Professional|Enterprise]
                                   CoinApi pricing plan (https://www.coinapi.io/market-data-api/pricing)
@@ -475,6 +512,7 @@ Options:
   --push                          Push local modifications to the cloud before starting live trading
   --open                          Automatically open the live results in the browser once the deployment starts
   --show-secrets                  Show secrets as they are input
+  --no-browser                    Display OAuth URL without opening the browser
   --verbose                       Enable debug logging
   --help                          Show this message and exit.
 ```
@@ -708,6 +746,7 @@ Options:
   --encrypt            Push your local files and encrypt them before saving on the cloud
   --decrypt            Push your local files and decrypt them before saving on the cloud
   --key FILE           Path to the encryption key to use
+  --force              Force push even if there's a lock conflict
   --verbose            Enable debug logging
   --help               Show this message and exit.
 ```
@@ -860,7 +899,7 @@ Usage: lean data download [OPTIONS]
   https://www.quantconnect.com/datasets
 
 Options:
-  --data-provider-historical [Interactive Brokers|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Kraken|CharlesSchwab|IQFeed|Polygon|FactSet|AlphaVantage|CoinApi|ThetaData|QuantConnect|Local|Terminal Link|Bybit|TradeStation|Alpaca]
+  --data-provider-historical [Interactive Brokers|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Kraken|CharlesSchwab|IQFeed|Polygon|FactSet|AlphaVantage|CoinApi|ThetaData|QuantConnect|Local|Terminal Link|Bybit|TradeStation|Alpaca|Tastytrade|Eze|dYdX|DataBento]
                                   The name of the downloader data provider.
   --ib-user-name TEXT             Your Interactive Brokers username
   --ib-account TEXT               Your Interactive Brokers account id
@@ -896,6 +935,8 @@ Options:
   --iqfeed-version TEXT           The product version of your IQFeed developer account
   --iqfeed-host TEXT              The IQFeed host address (Optional).
   --polygon-api-key TEXT          Your Polygon.io API Key
+  --polygon-license-type [Individual|Business]
+                                  Select your Polygon.io subscription plan (Optional).
   --factset-auth-config-file FILE
                                   The path to the FactSet authentication configuration file
   --alpha-vantage-api-key TEXT    Your Alpha Vantage Api Key
@@ -928,6 +969,17 @@ Options:
                                   The TradeStation account Id
   --alpaca-environment [live|paper]
                                   Whether Live or Paper environment should be used
+  --tastytrade-account-number TEXT
+                                  The Tastytrade account number
+  --eze-domain TEXT               Examples (broker provided): LIGHTSPEED, LIGHTSPEEDDELAY
+  --eze-locale TEXT               Examples (broker provided): GLOBAL, AMERICAS, LIVE, DELAYED
+  --eze-user-name TEXT            Your Eze Brokers username
+  --eze-password TEXT             Your Eze Brokers password
+  --dydx-private-key-hex TEXT     Your dYdX API private key in hex format
+  --dydx-address TEXT             Your dYdX wallet address
+  --dydx-subaccount-number INTEGER
+                                  Your dYdX subaccount number
+  --databento-api-key TEXT        Your Databento.com API Key
   --dataset TEXT                  The name of the dataset to download non-interactively
   --overwrite                     Overwrite existing local data
   -y, --yes                       Automatically confirm payment confirmation prompts
@@ -1296,11 +1348,11 @@ Options:
   --environment TEXT              The environment to use
   --output DIRECTORY              Directory to store results in (defaults to PROJECT/live/TIMESTAMP)
   -d, --detach                    Run the live deployment in a detached Docker container and return immediately
-  --brokerage [Paper Trading|Interactive Brokers|Tradier|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Zerodha|Samco|Terminal Link|Trading Technologies|Kraken|CharlesSchwab|Bybit|TradeStation|Alpaca]
+  --brokerage [Paper Trading|Interactive Brokers|Tradier|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Zerodha|Samco|Terminal Link|Trading Technologies|Kraken|CharlesSchwab|Bybit|TradeStation|Alpaca|Tastytrade|Eze|dYdX]
                                   The brokerage to use
-  --data-provider-live [Interactive Brokers|Tradier|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Zerodha|Samco|Terminal Link|Trading Technologies|Kraken|CharlesSchwab|IQFeed|Polygon|CoinApi|ThetaData|Custom data only|Bybit|TradeStation|Alpaca]
+  --data-provider-live [Interactive Brokers|Tradier|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Zerodha|Samco|Terminal Link|Trading Technologies|Kraken|CharlesSchwab|IQFeed|Polygon|CoinApi|ThetaData|Custom data only|Bybit|TradeStation|Alpaca|Tastytrade|Eze|dYdX|DataBento]
                                   The live data provider to use
-  --data-provider-historical [Interactive Brokers|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Kraken|CharlesSchwab|IQFeed|Polygon|FactSet|AlphaVantage|CoinApi|ThetaData|QuantConnect|Local|Bybit|TradeStation|Alpaca]
+  --data-provider-historical [Interactive Brokers|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Kraken|CharlesSchwab|IQFeed|Polygon|FactSet|AlphaVantage|CoinApi|ThetaData|QuantConnect|Local|Bybit|TradeStation|Alpaca|Tastytrade|Eze|dYdX|DataBento]
                                   Update the Lean configuration file to retrieve data from the given historical provider
   --ib-user-name TEXT             Your Interactive Brokers username
   --ib-account TEXT               Your Interactive Brokers account id
@@ -1309,6 +1361,9 @@ Options:
                                   Weekly restart UTC time (hh:mm:ss). Each week on Sunday your algorithm is restarted at
                                   this time, and will require 2FA verification. This is required by Interactive Brokers.
                                   Use this option explicitly to override the default value. (Optional).
+  --ib-financial-advisors-group-filter TEXT
+                                  Use this field to filter data by a specific financial advisor group within your
+                                  Interactive Brokers account. Leave blank to include all groups. (Optional).
   --tradier-account-id TEXT       Your Tradier account id
   --tradier-access-token TEXT     Your Tradier access token
   --tradier-environment [live|paper]
@@ -1403,6 +1458,19 @@ Options:
                                   The TradeStation account Id
   --alpaca-environment [live|paper]
                                   Whether Live or Paper environment should be used
+  --tastytrade-account-number TEXT
+                                  The Tastytrade account number
+  --eze-domain TEXT               Examples (broker provided): LIGHTSPEED, LIGHTSPEEDDELAY
+  --eze-locale TEXT               Examples (broker provided): GLOBAL, AMERICAS, LIVE, DELAYED
+  --eze-user-name TEXT            Your Eze Brokers username
+  --eze-password TEXT             Your Eze Brokers password
+  --eze-trading-account TEXT      Format: BANK;BRANCH;CUSTOMER;DEPOSIT
+  --dydx-private-key-hex TEXT     Your dYdX API private key in hex format
+  --dydx-address TEXT             Your dYdX wallet address
+  --dydx-subaccount-number INTEGER
+                                  Your dYdX subaccount number
+  --dydx-environment [live|paper]
+                                  Whether the developer sandbox should be used
   --ib-enable-delayed-streaming-data BOOLEAN
                                   Whether delayed data may be used when your algorithm subscribes to a security you
                                   don't have a market data subscription for (Optional).
@@ -1415,6 +1483,8 @@ Options:
   --iqfeed-version TEXT           The product version of your IQFeed developer account
   --iqfeed-host TEXT              The IQFeed host address (Optional).
   --polygon-api-key TEXT          Your Polygon.io API Key
+  --polygon-license-type [Individual|Business]
+                                  Select your Polygon.io subscription plan (Optional).
   --coinapi-api-key TEXT          Your coinapi.io Api Key
   --coinapi-product [Free|Startup|Streamer|Professional|Enterprise]
                                   CoinApi pricing plan (https://www.coinapi.io/market-data-api/pricing)
@@ -1427,6 +1497,7 @@ Options:
                                   don't have a market data subscription for (Optional).
   --alpaca-api-key TEXT           Your Alpaca Api Key
   --alpaca-api-secret TEXT        Your Alpaca Api Secret
+  --databento-api-key TEXT        Your Databento.com API Key
   --factset-auth-config-file FILE
                                   The path to the FactSet authentication configuration file
   --alpha-vantage-api-key TEXT    Your Alpha Vantage Api Key
@@ -1443,6 +1514,7 @@ Options:
   --extra-docker-config TEXT      Extra docker configuration as a JSON string. For more information https://docker-
                                   py.readthedocs.io/en/stable/containers.html
   --no-update                     Use the local LEAN engine image instead of pulling the latest version
+  --no-browser                    Display OAuth URL without opening the browser
   --lean-config FILE              The Lean configuration file that should be used (defaults to the nearest lean.json)
   --verbose                       Enable debug logging
   --help                          Show this message and exit.
@@ -1737,7 +1809,7 @@ Options:
   --parameter <TEXT FLOAT FLOAT FLOAT>...
                                   The 'parameter min max step' pairs configuring the parameters to optimize
   --constraint TEXT               The 'statistic operator value' pairs configuring the constraints of the optimization
-  --data-provider-historical [Interactive Brokers|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Kraken|CharlesSchwab|IQFeed|Polygon|FactSet|AlphaVantage|CoinApi|ThetaData|QuantConnect|Local|Terminal Link|Bybit|TradeStation|Alpaca]
+  --data-provider-historical [Interactive Brokers|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Kraken|CharlesSchwab|IQFeed|Polygon|FactSet|AlphaVantage|CoinApi|ThetaData|QuantConnect|Local|Terminal Link|Bybit|TradeStation|Alpaca|Tastytrade|Eze|dYdX|DataBento]
                                   Update the Lean configuration file to retrieve data from the given historical provider
   --download-data                 Update the Lean configuration file to download data from the QuantConnect API, alias
                                   for --data-provider-historical QuantConnect
@@ -1786,6 +1858,8 @@ Options:
   --iqfeed-version TEXT           The product version of your IQFeed developer account
   --iqfeed-host TEXT              The IQFeed host address (Optional).
   --polygon-api-key TEXT          Your Polygon.io API Key
+  --polygon-license-type [Individual|Business]
+                                  Select your Polygon.io subscription plan (Optional).
   --factset-auth-config-file FILE
                                   The path to the FactSet authentication configuration file
   --alpha-vantage-api-key TEXT    Your Alpha Vantage Api Key
@@ -1818,6 +1892,17 @@ Options:
                                   The TradeStation account Id
   --alpaca-environment [live|paper]
                                   Whether Live or Paper environment should be used
+  --tastytrade-account-number TEXT
+                                  The Tastytrade account number
+  --eze-domain TEXT               Examples (broker provided): LIGHTSPEED, LIGHTSPEEDDELAY
+  --eze-locale TEXT               Examples (broker provided): GLOBAL, AMERICAS, LIVE, DELAYED
+  --eze-user-name TEXT            Your Eze Brokers username
+  --eze-password TEXT             Your Eze Brokers password
+  --dydx-private-key-hex TEXT     Your dYdX API private key in hex format
+  --dydx-address TEXT             Your dYdX wallet address
+  --dydx-subaccount-number INTEGER
+                                  Your dYdX subaccount number
+  --databento-api-key TEXT        Your Databento.com API Key
   --lean-config FILE              The Lean configuration file that should be used (defaults to the nearest lean.json)
   --verbose                       Enable debug logging
   --help                          Show this message and exit.
@@ -1995,7 +2080,7 @@ Usage: lean research [OPTIONS] PROJECT
 
 Options:
   --port INTEGER                  The port to run Jupyter Lab on (defaults to 8888)
-  --data-provider-historical [Interactive Brokers|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Kraken|CharlesSchwab|IQFeed|Polygon|FactSet|AlphaVantage|CoinApi|ThetaData|QuantConnect|Local|Terminal Link|Bybit|TradeStation|Alpaca]
+  --data-provider-historical [Interactive Brokers|Oanda|Bitfinex|Coinbase Advanced Trade|Binance|Kraken|CharlesSchwab|IQFeed|Polygon|FactSet|AlphaVantage|CoinApi|ThetaData|QuantConnect|Local|Terminal Link|Bybit|TradeStation|Alpaca|Tastytrade|Eze|dYdX|DataBento]
                                   Update the Lean configuration file to retrieve data from the given historical provider
   --ib-user-name TEXT             Your Interactive Brokers username
   --ib-account TEXT               Your Interactive Brokers account id
@@ -2031,6 +2116,8 @@ Options:
   --iqfeed-version TEXT           The product version of your IQFeed developer account
   --iqfeed-host TEXT              The IQFeed host address (Optional).
   --polygon-api-key TEXT          Your Polygon.io API Key
+  --polygon-license-type [Individual|Business]
+                                  Select your Polygon.io subscription plan (Optional).
   --factset-auth-config-file FILE
                                   The path to the FactSet authentication configuration file
   --alpha-vantage-api-key TEXT    Your Alpha Vantage Api Key
@@ -2063,6 +2150,17 @@ Options:
                                   The TradeStation account Id
   --alpaca-environment [live|paper]
                                   Whether Live or Paper environment should be used
+  --tastytrade-account-number TEXT
+                                  The Tastytrade account number
+  --eze-domain TEXT               Examples (broker provided): LIGHTSPEED, LIGHTSPEEDDELAY
+  --eze-locale TEXT               Examples (broker provided): GLOBAL, AMERICAS, LIVE, DELAYED
+  --eze-user-name TEXT            Your Eze Brokers username
+  --eze-password TEXT             Your Eze Brokers password
+  --dydx-private-key-hex TEXT     Your dYdX API private key in hex format
+  --dydx-address TEXT             Your dYdX wallet address
+  --dydx-subaccount-number INTEGER
+                                  Your dYdX subaccount number
+  --databento-api-key TEXT        Your Databento.com API Key
   --download-data                 Update the Lean configuration file to download data from the QuantConnect API, alias
                                   for --data-provider-historical QuantConnect
   --data-purchase-limit INTEGER   The maximum amount of QCC to spend on downloading data during the research session
